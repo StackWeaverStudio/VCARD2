@@ -187,12 +187,12 @@
                 </div>
               </div>
             </div>
-            <div><label>Naam</label><input id="fName" value="Samira"></div>
-            <div><label>Titel / functie</label><input id="fTitle" value="Founder · Barakahcollectief"></div>
-            <div><label>Pitch (max 80 tekens)</label><input id="fPitch" maxlength="80" value="Netwerken met impact & waarden."></div>
+            <div><label>Naam</label><input id="fName" value="Samira" oninput="regenQR()"></div>
+            <div><label>Titel / functie</label><input id="fTitle" value="Founder · Barakahcollectief" oninput="regenQR()"></div>
+            <div><label>Pitch (max 80 tekens)</label><input id="fPitch" maxlength="80" value="Netwerken met impact &amp; waarden." oninput="regenQR()"></div>
             <div class="row">
-              <div><label>Telefoon</label><input id="fPhone" value="+31 6 12 34 56 78"></div>
-              <div><label>E-mail</label><input id="fEmail" value="samira@barakahcollectief.nl"></div>
+              <div><label>Telefoon</label><input id="fPhone" value="+31 6 12 34 56 78" oninput="regenQR()"></div>
+              <div><label>E-mail</label><input id="fEmail" value="samira@barakahcollectief.nl" oninput="regenQR()"></div>
             </div>
             <div>
               <label>Mijn kanalen</label>
@@ -217,8 +217,8 @@
               </select>
             </div>
             <div id="urlRow">
-              <label>Scan-URL — laat leeg om deze pagina te gebruiken, of vul je eigen URL in</label>
-              <input id="fCustomUrl" placeholder="Leeg = deze pagina zelf (aanbevolen)" value="" oninput="regenQR()">
+              <label>Scan-URL (laat leeg om deze pagina te gebruiken)</label>
+              <input id="fCustomUrl" placeholder="Leeg = automatisch deze pagina + ?scan=1" value="" oninput="regenQR()">
             </div>
             <button class="btn primary" onclick="regenQR()">QR-code vernieuwen</button>
           </div>
@@ -231,11 +231,6 @@
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
               <button class="btn ghost" onclick="downloadQR()">⬇ PNG (1024px)</button>
               <button class="btn ghost" onclick="downloadSVG()">⬇ SVG (vector)</button>
-            </div>
-            <div style="margin-top:14px;padding:14px;background:#F0F4FF;border-radius:12px;border:1px solid #C7D2FE">
-              <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:6px">📤 Stap 2 — Host je scan-pagina</div>
-              <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Download je persoonlijke scan-pagina als HTML. Upload het naar je hosting. Zet daarna die URL in het URL-veld hierboven zodat de QR ernaar wijst.</div>
-              <button class="btn primary" style="width:100%;justify-content:center;margin-top:0" onclick="exportScanPage()">📄 Download scan-pagina (HTML)</button>
             </div>
           </div>
           <div class="card" style="margin-top:14px">
@@ -357,8 +352,7 @@
 
   // ----- FOTO BEHEER -----
   let photoDataUrl = null;
-  let base64Photo = null;       // volledig formaat — voor vCard download
-  let base64PhotoSmall = null;  // verkleind 120x120px — voor vCard-modus IN de QR
+  let base64Photo = null;
 
   function handlePhoto(e){
     const file = e.target.files[0];
@@ -368,73 +362,56 @@
     reader.onload = (ev) => {
       photoDataUrl = ev.target.result;
       base64Photo = photoDataUrl.split(',')[1];
-      // Maak een kleine versie voor in de QR (vCard-modus)
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 120; canvas.height = 120;
-        const ctx = canvas.getContext('2d');
-        // Vierkant bijsnijden vanuit het midden
-        const side = Math.min(img.width, img.height);
-        const sx = (img.width - side) / 2;
-        const sy = (img.height - side) / 2;
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, 120, 120);
-        const small = canvas.toDataURL('image/jpeg', 0.6);
-        base64PhotoSmall = small.split(',')[1];
-        applyPhoto();
-        regenQR();
-        toast('✅ Foto geladen — QR en vCard bijgewerkt!');
-      };
-      img.src = photoDataUrl;
+      applyPhoto();
+      regenQR();
+      toast('Foto geladen!');
     };
     reader.readAsDataURL(file);
   }
 
   function removePhoto(){
-    photoDataUrl = null; base64Photo = null; base64PhotoSmall = null;
+    photoDataUrl = null; base64Photo = null;
     document.getElementById('fPhoto').value = '';
     applyPhoto(); regenQR(); toast('Foto verwijderd');
   }
 
   function applyPhoto(){
     const initial = (document.getElementById('fName').value || 'S').charAt(0).toUpperCase();
-    [document.getElementById('photoPreview'), document.getElementById('pvAvatar'), document.getElementById('scanPhoto')].forEach(el => {
+    ['photoPreview','pvAvatar','scanPhoto'].forEach(id => {
+      const el = document.getElementById(id);
       if(!el) return;
-      if(photoDataUrl){ el.style.backgroundImage = `url('${photoDataUrl}')`; el.style.color = 'transparent'; el.textContent = ''; }
-      else { el.style.backgroundImage = ''; el.style.color = ''; el.textContent = initial; }
+      if(photoDataUrl){ el.style.backgroundImage = `url('${photoDataUrl}')`; el.style.color='transparent'; el.textContent=''; }
+      else { el.style.backgroundImage=''; el.style.color=''; el.textContent=initial; }
     });
   }
 
   function downloadPhoto(){
-    if(!photoDataUrl){ toast('Geen foto beschikbaar'); trackChoice('Foto download geprobeerd (leeg)','muted'); return; }
+    if(!photoDataUrl){ toast('Geen foto beschikbaar'); return; }
     const a = document.createElement('a'); a.href = photoDataUrl; a.download = `contact-${Date.now()}.jpg`; document.body.appendChild(a); a.click(); a.remove();
     trackChoice('Foto gedownload','good');
   }
 
-  // ----- VCARD GENERATOR -----
+  // ----- VCARD DOWNLOAD -----
   function downloadContact(){
-    const n = document.getElementById('fName').value.trim() || 'Onbekend';
-    const t = document.getElementById('fTitle').value.trim();
-    const p = document.getElementById('fPhone').value.trim();
-    const e = document.getElementById('fEmail').value.trim();
-    const pitch = document.getElementById('fPitch').value.trim();
-
+    const n     = (document.getElementById('fName').value||'').trim() || 'Onbekend';
+    const t     = (document.getElementById('fTitle').value||'').trim();
+    const p     = (document.getElementById('fPhone').value||'').trim();
+    const e     = (document.getElementById('fEmail').value||'').trim();
+    const pitch = (document.getElementById('fPitch').value||'').trim();
     let lines = ['BEGIN:VCARD','VERSION:3.0',`FN:${n}`];
     if(t) lines.push(`TITLE:${t}`);
     if(p) lines.push(`TEL;TYPE=CELL:${p.replace(/\s/g,'')}`);
     if(e) lines.push(`EMAIL;TYPE=INTERNET:${e}`);
-    channels.filter(c => c.value.trim()).forEach(c => lines.push(`URL;TYPE=${c.label.replace(/[;:]/g,'')}:${c.value.trim()}`));
+    channels.filter(c=>c.value.trim()).forEach(c=>lines.push(`URL;TYPE=${c.label.replace(/[;:]/g,'')}:${c.value.trim()}`));
     if(pitch) lines.push(`NOTE:${pitch}`);
     if(base64Photo) lines.push(`PHOTO;ENCODING=b;TYPE=JPEG:${base64Photo}`);
     lines.push('END:VCARD');
-
-    const blob = new Blob([lines.join('\r\n')], { type: 'text/vcard' });
+    const blob = new Blob([lines.join('\r\n')],{type:'text/vcard'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `${n.replace(/\s+/g,'_')}_Contact.vcf`;
-    document.body.appendChild(a); a.click();
-    document.body.removeChild(a); URL.revokeObjectURL(url);
-    trackChoice('Contact opgeslagen', 'good');
+    a.href=url; a.download=`${n.replace(/\s+/g,'_')}_Contact.vcf`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    trackChoice('Contact opgeslagen','good');
     toast('vCard met foto gedownload!');
   }
 
@@ -445,233 +422,160 @@
     const urlRow  = document.getElementById('urlRow');
     const box     = document.getElementById('qrBox');
     const infoSpan= document.getElementById('qrInfo');
-    if(!modeEl || !styleEl || !box || !infoSpan) return;
+    if(!modeEl||!styleEl||!box||!infoSpan) return;
 
     const mode  = modeEl.value;
     const style = styleEl.value;
-    if(urlRow) urlRow.style.display = (mode === 'url') ? 'block' : 'none';
+    if(urlRow) urlRow.style.display = (mode==='url') ? 'block' : 'none';
 
     let payload = '';
-    if(mode === 'url'){
-      // Gebruik ingevoerde URL als die is ingevuld, anders deze pagina + ?scan=1
-      const urlEl = document.getElementById('fCustomUrl');
-      const custom = urlEl ? urlEl.value.trim() : '';
+    if(mode==='url'){
+      const custom = (document.getElementById('fCustomUrl')?.value||'').trim();
       payload = custom || (window.location.href.split('?')[0] + '?scan=1');
     } else {
-      // vCard-modus: naam/tel/email + foto als de foto klein genoeg is
       const n = (document.getElementById('fName')?.value||'').trim()||'Onbekend';
       const p = (document.getElementById('fPhone')?.value||'').trim();
       const e = (document.getElementById('fEmail')?.value||'').trim();
       let lines = ['BEGIN:VCARD','VERSION:3.0',`FN:${n}`];
       if(p) lines.push(`TEL;TYPE=CELL:${p.replace(/\s/g,'')}`);
       if(e) lines.push(`EMAIL;TYPE=INTERNET:${e}`);
-      // Kleine foto meenemen als die beschikbaar is en past (< 2000 tekens base64)
-      if(base64PhotoSmall && base64PhotoSmall.length < 2000){
-        lines.push(`PHOTO;ENCODING=b;TYPE=JPEG:${base64PhotoSmall}`);
-      }
       lines.push('END:VCARD');
       payload = lines.join('\n');
     }
 
-    // Hogere foutcorrectie bij overlay-stijl (foto eroverheen), anders M
-    // Probeer oplopend als het mislukt
-    const levels = (style === 'overlay') ? ['H','Q','M'] : ['M','Q','H'];
-    let succeeded = false;
+    const levels = (style==='overlay') ? ['H','Q','M'] : ['M','Q','H'];
+    let ok = false;
     for(const lvl of levels){
       try {
-        const qr = qrcode(0, lvl);
-        qr.addData(payload, 'Byte');
-        qr.make();
-        box.innerHTML = renderStyledQR(qr, style);
-        const typeText = mode === 'url' ? 'Link Routing' : 'Offline vCard' + (base64PhotoSmall && base64PhotoSmall.length < 2000 ? ' met foto' : '');
-        infoSpan.innerHTML = `${payload.length} tekens · ${style} · ${typeText}`;
-        succeeded = true;
-        break;
-      } catch(err){ console.warn('QR niveau', lvl, 'mislukt:', err.message); }
+        const qr = qrcode(0,lvl); qr.addData(payload,'Byte'); qr.make();
+        box.innerHTML = renderStyledQR(qr,style);
+        infoSpan.innerHTML = `${payload.length} tekens · ${style} · ${mode==='url'?'URL':'vCard'}`;
+        ok = true; break;
+      } catch(err){ console.warn('QR lvl',lvl,'mislukt'); }
     }
-    if(!succeeded){
-      box.innerHTML = '<div style="color:var(--bad);padding:12px;font-size:13px">⚠️ QR mislukt — URL of vCard te lang.</div>';
-      infoSpan.innerHTML = 'Fout bij genereren';
-    }
+    if(!ok){ box.innerHTML='<div style="color:var(--bad);padding:12px">QR mislukt — URL te lang</div>'; }
 
-    // Live voorbeeld bijwerken
-    const fName = document.getElementById('fName')?.value||'';
-    const fTitle= document.getElementById('fTitle')?.value||'';
-    const fPitch= document.getElementById('fPitch')?.value||'';
-    const pvName = document.getElementById('pvName'); if(pvName) pvName.innerText = fName;
-    const pvTitle= document.getElementById('pvTitle'); if(pvTitle) pvTitle.innerText = fTitle;
-    const pvPitch= document.getElementById('pvPitch'); if(pvPitch) pvPitch.innerText = fPitch;
-    const scanWho= document.getElementById('scanWho'); if(scanWho) scanWho.innerText = (fName+' · '+fTitle).toUpperCase();
-    const scanTitle=document.getElementById('scanTitle'); if(scanTitle) scanTitle.innerText=`Leuk je te ontmoeten, ik ben ${fName.split(' ')[0]} 👋`;
-    const scanPitch=document.getElementById('scanPitch'); if(scanPitch) scanPitch.innerText=fPitch;
+    // Live voorbeeld
+    const n=(document.getElementById('fName')?.value||'');
+    const fT=(document.getElementById('fTitle')?.value||'');
+    const fP=(document.getElementById('fPitch')?.value||'');
+    const pvName=document.getElementById('pvName'); if(pvName) pvName.innerText=n;
+    const pvTitle=document.getElementById('pvTitle'); if(pvTitle) pvTitle.innerText=fT;
+    const pvPitch=document.getElementById('pvPitch'); if(pvPitch) pvPitch.innerText=fP;
+    const scanWho=document.getElementById('scanWho'); if(scanWho) scanWho.innerText=(n+' · '+fT).toUpperCase();
+    const scanTitle=document.getElementById('scanTitle'); if(scanTitle) scanTitle.innerText=`Leuk je te ontmoeten, ik ben ${n.split(' ')[0]} 👋`;
+    const scanPitch=document.getElementById('scanPitch'); if(scanPitch) scanPitch.innerText=fP;
     applyPhoto();
   }
 
-  function renderStyledQR(qr, style){
-    const count = qr.getModuleCount();
-    const cell = 9;
-    const margin = 30;
-    const total = count * cell + margin*2;
-    let dark = style === 'gradient' ? 'url(#qrGrad)' : '#0E1631';
-    let modules = '';
-    for(let r=0; r<count; r++){
-      for(let c=0; c<count; c++){
-        if(!qr.isDark(r,c)) continue;
-        const x = margin + c*cell, y = margin + r*cell;
-        if(style === 'dots') modules += `<circle cx="${x+cell/2}" cy="${y+cell/2}" r="${cell*0.4}" fill="${dark}"/>`;
-        else if(style === 'rounded') modules += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="${cell*0.3}" fill="${dark}"/>`;
-        else modules += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="${dark}"/>`;
-      }
+  function renderStyledQR(qr,style){
+    const count=qr.getModuleCount(), cell=9, margin=30, total=count*cell+margin*2;
+    let dark=style==='gradient'?'url(#qrGrad)':'#0E1631', modules='';
+    for(let r=0;r<count;r++) for(let c=0;c<count;c++){
+      if(!qr.isDark(r,c)) continue;
+      const x=margin+c*cell, y=margin+r*cell;
+      if(style==='dots') modules+=`<circle cx="${x+cell/2}" cy="${y+cell/2}" r="${cell*0.4}" fill="${dark}"/>`;
+      else if(style==='rounded') modules+=`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="${cell*0.3}" fill="${dark}"/>`;
+      else modules+=`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="${dark}"/>`;
     }
-    let grad = '';
-    if(style === 'gradient') grad = `<defs><linearGradient id="qrGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1FB8E0"/><stop offset="1" stop-color="#7A4BFF"/></linearGradient></defs>`;
-    let overlay = '';
-    if(style === 'overlay' && photoDataUrl){
-      const overlaySize = total * 0.22;
-      const pos = (total - overlaySize)/2;
-      overlay = `<rect x="${pos-4}" y="${pos-4}" width="${overlaySize+8}" height="${overlaySize+8}" rx="12" fill="#fff"/><clipPath id="qrClip"><rect x="${pos}" y="${pos}" width="${overlaySize}" height="${overlaySize}" rx="8"/></clipPath><image href="${photoDataUrl}" x="${pos}" y="${pos}" width="${overlaySize}" height="${overlaySize}" clip-path="url(#qrClip)" preserveAspectRatio="xMidYMid slice"/>`;
+    let grad='';
+    if(style==='gradient') grad=`<defs><linearGradient id="qrGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1FB8E0"/><stop offset="1" stop-color="#7A4BFF"/></linearGradient></defs>`;
+    let overlay='';
+    if(style==='overlay'&&photoDataUrl){
+      const s=total*0.22, pos=(total-s)/2;
+      overlay=`<rect x="${pos-4}" y="${pos-4}" width="${s+8}" height="${s+8}" rx="12" fill="#fff"/><clipPath id="qrClip"><rect x="${pos}" y="${pos}" width="${s}" height="${s}" rx="8"/></clipPath><image href="${photoDataUrl}" x="${pos}" y="${pos}" width="${s}" height="${s}" clip-path="url(#qrClip)" preserveAspectRatio="xMidYMid slice"/>`;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="240" height="240">${grad}<rect width="${total}" height="${total}" fill="#fff"/>${modules}${overlay}</svg>`;
   }
 
   function downloadQR(){
-    const svg = document.querySelector('#qrBox svg');
+    const svg=document.querySelector('#qrBox svg');
     if(!svg){toast('Genereer eerst QR');return;}
-    const xml = new XMLSerializer().serializeToString(svg);
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas'); canvas.width=1024; canvas.height=1024;
-      const ctx = canvas.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,1024,1024);
-      ctx.drawImage(img, 0, 0, 1024, 1024);
-      const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'networking_qr.png'; a.click(); toast('PNG 1024px gedownload');
+    const xml=new XMLSerializer().serializeToString(svg);
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas'); canvas.width=1024; canvas.height=1024;
+      const ctx=canvas.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,1024,1024);
+      ctx.drawImage(img,0,0,1024,1024);
+      const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='networking_qr.png'; a.click(); toast('PNG 1024px gedownload');
     };
-    img.src = 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(xml)));
+    img.src='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(xml)));
   }
   function downloadSVG(){
-    const svg = document.querySelector('#qrBox svg');
+    const svg=document.querySelector('#qrBox svg');
     if(!svg){toast('Genereer eerst QR');return;}
-    const blob = new Blob([new XMLSerializer().serializeToString(svg)], {type:'image/svg+xml'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'qr_networking.svg'; a.click(); toast('SVG gedownload');
+    const blob=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='qr_networking.svg'; a.click(); toast('SVG gedownload');
   }
 
-  function buildHeroQR(){ const d = 'https://barakahcollectief.nl'; let q = qrcode(0,'M'); q.addData(d,'Byte'); q.make(); document.getElementById('heroQR').innerHTML = q.createImgTag(3,6); }
-  const barData = [4,7,11,9,8,6,2]; const maxBar = Math.max(...barData); const barChart = document.getElementById('barChart'); barData.forEach(v=>{ let b=document.createElement('div'); b.className='bar'; b.style.height=(v/maxBar*100)+'%'; b.innerHTML=`<span>${v}</span>`; barChart.appendChild(b); });
-  const opts = [{label:'📇 Contact opgeslagen',pct:62,color:'#F0506E'},{label:'📅 Meeting ingepland',pct:26,color:'#7A4BFF'},{label:'🎥 Video bekeken',pct:18,color:'#1FB8E0'},{label:'💼 Portfolio geopend',pct:11,color:'#19C37D'},{label:'💬 WhatsApp',pct:8,color:'#25D366'}];
-  const oStats = document.getElementById('optionStats'); opts.forEach(o=>{ let r=document.createElement('div'); r.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:13px"><span>${o.label}</span><span>${o.pct}%</span></div><div style="background:#F6F7FB;height:8px;border-radius:6px;overflow:hidden"><div style="width:${o.pct}%;height:100%;background:${o.color}"></div></div>`; oStats.appendChild(r); });
+  function buildHeroQR(){ const d='https://barakahcollectief.nl'; let q=qrcode(0,'M'); q.addData(d,'Byte'); q.make(); document.getElementById('heroQR').innerHTML=q.createImgTag(3,6); }
+  const barData=[4,7,11,9,8,6,2]; const maxBar=Math.max(...barData); const barChart=document.getElementById('barChart'); barData.forEach(v=>{ let b=document.createElement('div'); b.className='bar'; b.style.height=(v/maxBar*100)+'%'; b.innerHTML=`<span>${v}</span>`; barChart.appendChild(b); });
+  const opts=[{label:'📇 Contact opgeslagen',pct:62,color:'#F0506E'},{label:'📅 Meeting ingepland',pct:26,color:'#7A4BFF'},{label:'🎥 Video bekeken',pct:18,color:'#1FB8E0'},{label:'💼 Portfolio geopend',pct:11,color:'#19C37D'},{label:'💬 WhatsApp',pct:8,color:'#25D366'}];
+  const oStats=document.getElementById('optionStats'); opts.forEach(o=>{ let r=document.createElement('div'); r.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:13px"><span>${o.label}</span><span>${o.pct}%</span></div><div style="background:#F6F7FB;height:8px;border-radius:6px;overflow:hidden"><div style="width:${o.pct}%;height:100%;background:${o.color}"></div></div>`; oStats.appendChild(r); });
   function trackChoice(label,status){ let kpiScans=document.getElementById('kpiScans'); kpiScans.innerText=parseInt(kpiScans.innerText)+1; if(label.includes('Meeting')) document.getElementById('kpiMeetings').innerText=parseInt(document.getElementById('kpiMeetings').innerText)+1; if(label.includes('Contact')) document.getElementById('kpiContacts').innerText=parseInt(document.getElementById('kpiContacts').innerText)+1; let now=new Date(); let time=`${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`; let tr=document.createElement('tr'); tr.innerHTML=`<td>${time}</td><td>Live demo</td><td>${label}</td><td><span class="dot-status ${status}"></span>${status==='good'?'Bevestigd':status==='warn'?'Warm':'Bekeken'}</td>`; document.getElementById('scanRows').prepend(tr); toast(`${label} — geregistreerd`); }
   function toast(msg){ let t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(window.toastTimer); window.toastTimer=setTimeout(()=>t.classList.remove('show'),2200); }
 
-  // ----- EXPORTEER SCAN-PAGINA ALS STANDALONE HTML -----
-  function exportScanPage(){
-    const n     = (document.getElementById('fName')?.value  || '').trim() || 'Onbekend';
-    const t     = (document.getElementById('fTitle')?.value || '').trim();
-    const pitch = (document.getElementById('fPitch')?.value || '').trim();
-    const p     = (document.getElementById('fPhone')?.value || '').trim();
-    const e     = (document.getElementById('fEmail')?.value || '').trim();
-    const initial = n.charAt(0).toUpperCase();
+  // ----- KLANT LANDING bij ?scan=1 -----
+  // Verbergt de volledige app, toont alleen de scan-weergave
+  function activateLanding(){
+    document.querySelector('.app').style.display = 'none';
+    document.body.style.background = 'linear-gradient(135deg,#1FB8E0,#7A4BFF)';
+    document.body.style.minHeight = '100vh';
+    document.body.style.display = 'flex';
+    document.body.style.alignItems = 'center';
+    document.body.style.justifyContent = 'center';
+    document.body.style.padding = '20px';
 
-    // vCard bouwen
-    let vcLines = ['BEGIN:VCARD','VERSION:3.0','FN:'+n];
-    if(t) vcLines.push('TITLE:'+t);
-    if(p) vcLines.push('TEL;TYPE=CELL:'+p.replace(/\s/g,''));
-    if(e) vcLines.push('EMAIL;TYPE=INTERNET:'+e);
-    channels.filter(c=>c.value.trim()).forEach(c=>vcLines.push('URL;TYPE='+c.label.replace(/[;:]/g,'')+'\\:'+c.value.trim()));
-    if(pitch) vcLines.push('NOTE:'+pitch);
-    if(base64Photo) vcLines.push('PHOTO;ENCODING=b;TYPE=JPEG:'+base64Photo);
-    vcLines.push('END:VCARD');
-    const vcardStr = vcLines.join('\r\n');
-
-    // Foto stijl voor de cirkel
-    const photoStyle = photoDataUrl
-      ? 'background-image:url(' + JSON.stringify(photoDataUrl) + ');background-size:cover;background-position:center;color:transparent'
-      : 'background:linear-gradient(135deg,#1FB8E0,#7A4BFF);color:#fff';
-    const photoContent = photoDataUrl ? '' : initial;
+    const n     = (document.getElementById('fName')?.value||'').trim() || 'Onbekend';
+    const ttl   = (document.getElementById('fTitle')?.value||'').trim();
+    const pitch = (document.getElementById('fPitch')?.value||'').trim();
 
     // Kanalen HTML
     let chHtml = '';
     channels.filter(c=>c.value.trim()).forEach(c=>{
-      chHtml += '<a href="' + c.value + '" target="_blank" style="display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid #EAECF3;text-decoration:none;color:#0E1631">'
-        + '<div style="width:42px;height:42px;border-radius:12px;background:' + c.color + ';display:grid;place-items:center;font-size:20px;flex-shrink:0">' + c.icon + '</div>'
-        + '<div><strong style="display:block;font-size:14px">' + c.label + '</strong><span style="color:#5B6485;font-size:12px">' + c.value + '</span></div>'
-        + '<div style="margin-left:auto;color:#5B6485">›</div></a>';
+      chHtml += `<a href="${c.value}" target="_blank" style="display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid #EAECF3;text-decoration:none;color:#0E1631">
+        <div style="width:42px;height:42px;border-radius:12px;background:${c.color};display:grid;place-items:center;font-size:20px;flex-shrink:0">${c.icon}</div>
+        <div><strong style="display:block;font-size:14px">${c.label}</strong><span style="color:#5B6485;font-size:12px">${c.value}</span></div>
+        <div style="margin-left:auto;color:#5B6485;font-size:18px">›</div>
+      </a>`;
     });
 
-    // vCard en photo als JSON strings zodat ze veilig in een JS variabele zitten
-    const vcardJson = JSON.stringify(vcardStr);
-    const photoJson = JSON.stringify(photoDataUrl || '');
-    const nameSlug  = n.replace(/\s+/g,'_');
+    const photoStyle = photoDataUrl
+      ? `background-image:url('${photoDataUrl}');background-size:cover;background-position:center;color:transparent`
+      : 'background:rgba(255,255,255,.25)';
+    const photoContent = photoDataUrl ? '' : n.charAt(0).toUpperCase();
 
-    const html = [
-      '<!DOCTYPE html>',
-      '<html lang="nl">',
-      '<head>',
-      '<meta charset="UTF-8"/>',
-      '<meta name="viewport" content="width=device-width,initial-scale=1"/>',
-      '<title>' + n + ' — Networking Cheat Codes</title>',
-      '<style>',
-      '*{box-sizing:border-box;margin:0;padding:0}',
-      'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:linear-gradient(135deg,#1FB8E0,#7A4BFF);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}',
-      '.phone{width:100%;max-width:380px;background:#0E1631;border-radius:36px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.4)}',
-      '.screen{background:#F6F7FB;border-radius:26px;padding:22px}',
-      '.hero{background:linear-gradient(135deg,#1FB8E0,#7A4BFF);border-radius:18px;padding:20px;color:#fff;text-align:center;margin-bottom:18px}',
-      '.photo{width:84px;height:84px;border-radius:50%;margin:0 auto 10px;border:3px solid #fff;display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden;' + photoStyle + '}',
-      '.who{font-size:13px;opacity:.9;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px}',
-      'h2{font-size:22px;margin-bottom:2px;color:#fff}',
-      '.sub{opacity:.9;font-size:14px}',
-      '.opt{display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:1px solid #EAECF3;width:100%;text-align:left}',
-      '.opt:hover{box-shadow:0 6px 18px rgba(0,0,0,.08)}',
-      '.ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex-shrink:0}',
-      '.lbl strong{display:block;font-size:14px;color:#0E1631}.lbl span{color:#5B6485;font-size:12px}',
-      '.arr{margin-left:auto;color:#5B6485;font-size:18px}',
-      'footer{text-align:center;color:#5B6485;font-size:11px;margin-top:14px}',
-      '</style>',
-      '</head>',
-      '<body>',
-      '<div class="phone"><div class="screen">',
-      '  <div class="hero">',
-      '    <div class="photo">' + photoContent + '</div>',
-      '    <div class="who">' + n.toUpperCase() + ' · ' + t.toUpperCase() + '</div>',
-      '    <h2>Leuk je te ontmoeten, ik ben ' + n.split(' ')[0] + ' \uD83D\uDC4B</h2>',
-      '    <p class="sub">' + (pitch || 'Kies hieronder hoe je verder wil.') + '</p>',
-      '  </div>',
-      '  <button class="opt" onclick="dlContact()">',
-      '    <div class="ico" style="background:#F0506E">📇</div>',
-      '    <div class="lbl"><strong>Sla mijn contact op</strong><span>Download vCard met foto</span></div>',
-      '    <div class="arr">›</div>',
-      '  </button>',
-      '  <button class="opt" onclick="dlPhoto()">',
-      '    <div class="ico" style="background:#FF8A3D">🖼️</div>',
-      '    <div class="lbl"><strong>Download mijn foto</strong><span>Losse afbeelding bekijken</span></div>',
-      '    <div class="arr">›</div>',
-      '  </button>',
-      '  ' + chHtml,
-      '  <footer>Powered by Networking Cheat Codes</footer>',
-      '</div></div>',
-      '<script>',
-      'var vc=' + vcardJson + ';',
-      'var ph=' + photoJson + ';',
-      'function dlContact(){var b=new Blob([vc],{type:"text/vcard"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="' + nameSlug + '_Contact.vcf";a.click();}',
-      'function dlPhoto(){if(!ph){alert("Geen foto beschikbaar");return;}var a=document.createElement("a");a.href=ph;a.download="foto_' + nameSlug + '.jpg";a.click();}',
-      '<\/script>',
-      '</body></html>'
-    ].join('\n');
-
-    const blob = new Blob([html], {type:'text/html'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = nameSlug + '_scan.html';
-    document.body.appendChild(a); a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
-    toast('Scan-pagina gedownload! Upload naar je hosting en zet de URL in het URL-veld.');
+    const landing = document.createElement('div');
+    landing.innerHTML = `
+      <div style="width:100%;max-width:380px;background:#0E1631;border-radius:36px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.4)">
+        <div style="background:#F6F7FB;border-radius:26px;padding:22px">
+          <div style="background:linear-gradient(135deg,#1FB8E0,#7A4BFF);border-radius:18px;padding:20px;color:#fff;text-align:center;margin-bottom:18px">
+            <div style="width:84px;height:84px;border-radius:50%;margin:0 auto 10px;border:3px solid #fff;display:grid;place-items:center;font-size:34px;font-weight:800;overflow:hidden;${photoStyle}">${photoContent}</div>
+            <div style="font-size:13px;opacity:.9;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px">${n.toUpperCase()} · ${ttl.toUpperCase()}</div>
+            <h2 style="font-size:22px;color:#fff;margin:0 0 4px;font-family:inherit">Leuk je te ontmoeten, ik ben ${n.split(' ')[0]} 👋</h2>
+            <p style="margin:0;opacity:.9;font-size:14px">${pitch || 'Kies hieronder hoe je verder wil.'}</p>
+          </div>
+          <div onclick="downloadContact()" style="display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:1px solid #EAECF3">
+            <div style="width:42px;height:42px;border-radius:12px;background:#F0506E;display:grid;place-items:center;font-size:20px;flex-shrink:0">📇</div>
+            <div><strong style="display:block;font-size:14px">Sla mijn contact op</strong><span style="color:#5B6485;font-size:12px">Download vCard met foto</span></div>
+            <div style="margin-left:auto;color:#5B6485;font-size:18px">›</div>
+          </div>
+          <div onclick="downloadPhoto()" style="display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:1px solid #EAECF3">
+            <div style="width:42px;height:42px;border-radius:12px;background:#FF8A3D;display:grid;place-items:center;font-size:20px;flex-shrink:0">🖼️</div>
+            <div><strong style="display:block;font-size:14px">Download mijn foto</strong><span style="color:#5B6485;font-size:12px">Losse afbeelding bekijken</span></div>
+            <div style="margin-left:auto;color:#5B6485;font-size:18px">›</div>
+          </div>
+          ${chHtml}
+          <p style="text-align:center;color:#5B6485;font-size:11px;margin-top:14px">Powered by Networking Cheat Codes</p>
+        </div>
+      </div>`;
+    document.body.appendChild(landing);
   }
-
 
   document.addEventListener('DOMContentLoaded', function(){
     renderChannelEditor(); renderScanChannels(); buildHeroQR(); regenQR();
-    // Als de URL ?scan=1 bevat: toon direct de scan-sectie (QR landing)
     if(new URLSearchParams(window.location.search).get('scan') === '1'){
-      goTab('scan');
+      activateLanding();
     }
   });
 </script>
